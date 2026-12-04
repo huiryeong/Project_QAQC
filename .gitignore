@@ -1,0 +1,7 @@
+# 데이터 파일은 저장소에 올리지 않음 (각자 data/ 폴더에 넣어서 사용)
+data/*.csv
+
+# 파이썬·노트북·OS 부산물
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
