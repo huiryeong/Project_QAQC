@@ -13,9 +13,9 @@ Project_QAQC/
 ├── preprocess.py        # 팀 공통 전처리 (실행하면 data/data_preprocessed.csv 생성)
 ├── plot_setup.py        # 한글 폰트·색상 설정
 ├── requirements.txt
-├── data/                # CSV는 git에 올리지 않음 → 각자 넣기
-│   ├── 반도체_결함_데이터_한글.csv   ← 원본 (직접 넣기)
-│   └── data_preprocessed.csv        ← preprocess.py 실행 결과
+├── data/
+│   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
+│   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
 │   └── 01_데이터개요.ipynb
 └── reports/figures/     # 발표용 그림
@@ -23,11 +23,11 @@ Project_QAQC/
 
 ## 시작하기
 
-1. 저장소 받기: `git clone https://github.com/huiryeong/Project_QAQC.git`
-2. 원본 데이터를 `data/반도체_결함_데이터_한글.csv`에 넣기 (파일명 그대로)
-3. 패키지 설치: `pip install -r requirements.txt`
-4. 전처리 실행: `python preprocess.py` → `data/data_preprocessed.csv` 생성
-5. 노트북에서 불러오기
+1. 저장소 받기: `git clone https://github.com/huiryeong/Project_QAQC.git` (원본 데이터도 같이 받아짐)
+   - 이미 받아둔 경우: `git pull`
+2. 패키지 설치: `pip install -r requirements.txt`
+3. 전처리 실행: `python preprocess.py` → `data/data_preprocessed.csv` 생성
+4. 노트북에서 불러오기
 
 ```python
 import sys; from pathlib import Path
@@ -55,6 +55,8 @@ X, y = df[model_features(df)], df["is_real"]
 |---|---|
 | `결함유형`은 불량여부 예측 입력에 쓰지 않는다 | 9번 = 전부 FALSE, 나머지 = 전부 REAL → 정답 누수 |
 | 원본 값은 지우지 않고 flag 열로 표시한다 | 이상치 원인이 확인되지 않음 |
+| 원본 CSV는 수정하지 않는다 | 모두 같은 원본에서 시작. 바꿀 내용은 `preprocess.py`에서 처리 |
+| 저장소는 private으로 유지한다 | 부트캠프 제공 데이터 포함 |
 | 공정별(PC·RMG·CBCMP)로 나눠서 비교한다 | 공정마다 REAL 비율(33·53·66%)과 신호 조건이 다름 |
 | 모델 학습·평가는 `배치번호` 기준으로 나눈다 | 같은 로트가 섞이면 성능이 부풀려짐 |
 | 그래프 아래에 "그래서 무엇을 알게 됐는가"를 한 줄씩 쓴다 | 발표·보고서에 바로 사용 |
