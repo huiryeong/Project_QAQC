@@ -15,6 +15,7 @@ EDA 그래프·숫자를 '원래 값'으로 보여주기 위한 도우미 (팀 �
     to_original(6.5, "패치신호")              # 664.1 (slog_패치신호 ≤ 6.5 → 패치신호 ≤ 664)
 """
 import numpy as np
+import pandas as pd
 
 # preprocess.py와 같은 변환식
 TF = {
@@ -45,16 +46,22 @@ TICKS = {
 
 def tv(df, col):
     """원래 컬럼 col을 그래프용(로그 간격)으로 바꾼 Series. 원본 데이터는 그대로 둔다."""
-    return TF[KIND[col]](df[col]) if col in KIND else df[col]
+    if col not in KIND:
+        return df[col]
+    return pd.Series(TF[KIND[col]](df[col]), index=df.index, name=col)   # 행 번호를 지켜서 불리언 선택이 되게
 
 
 def orig_axis(ax, col, axis="x"):
     """tv()로 그린 축의 눈금 숫자를 원래 값으로 표시"""
     if col not in KIND:
         return
-    pos = TF[KIND[col]](np.array(TICKS[col], float))
-    lab = [f"{t:g}" for t in TICKS[col]]
-    (ax.set_xticks if axis == "x" else ax.set_yticks)(pos, lab)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pos = TF[KIND[col]](np.array(TICKS[col], float))
+    lim = ax.get_xlim() if axis == "x" else ax.get_ylim()
+    lo, hi = min(lim), max(lim)
+    keep = [(p, f"{t:g}") for p, t in zip(pos, TICKS[col]) if np.isfinite(p) and lo <= p <= hi]  # 그림 범위 안 눈금만
+    (ax.set_xticks if axis == "x" else ax.set_yticks)([p for p, _ in keep], [t for _, t in keep])
+    (ax.set_xlim if axis == "x" else ax.set_ylim)(lim)                                          # 범위는 그대로
 
 
 def to_original(value, col):
