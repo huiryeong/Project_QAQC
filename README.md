@@ -15,7 +15,7 @@ Project_QAQC/
 ├── requirements.txt
 ├── data/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
-│   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
+│   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (68열, 각자 생성, git 제외)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
 │   └── 01_데이터개요.ipynb
 └── reports/figures/     # 발표용 그림
@@ -39,15 +39,26 @@ df = pd.read_csv("../data/data_preprocessed.csv")
 X, y = df[model_features(df)], df["is_real"]
 ```
 
+**EDA는 원래 단위로** 본다 (log 변환은 모델링용). EDA 노트북은 아래처럼 불러온다.
+
+```python
+from preprocess import load_eda, eda_features
+from eda_scale import tv, orig_axis   # 쏠린 변수: 눈금 간격만 로그, 숫자는 원래 값
+df = load_eda()                       # 원래 단위만 (log_·pz_ 없음)
+sns.histplot(data=df.assign(_v=tv(df, "기준편차")), x="_v", hue="is_real")
+orig_axis(plt.gca(), "기준편차")
+```
+
 ## 전처리 요약 (`preprocess.py`)
 
 | 단계 | 내용 |
 |---|---|
 | 2. 변수 정리 | 중복 변수 제거(직경크기, 공정단계), 타깃 `is_real`(REAL=1), 키(`웨이퍼키`, `고유키`), 공정 원-핫(`공정_PC/RMG/CBCMP`) |
-| 3. flag | `flag_측정이상`(면적·신호·에너지 0), `flag_명도포화`(4095), `flag_크기이상치`(공정별 log-IQR) |
+| 3. flag | `flag_측정이상`(면적·신호·에너지 0), `flag_명도포화`(4095), `flag_크기이상치`(공정별 log-IQR), `flag_약한신호`(신호<21·에너지<39), `flag_1픽셀`(공정별 눈금: PC·CBCMP 0.052, RMG 0.066), `flag_극성불명`, `flag_동일위치`, `flag_기준편차0` |
 | 4. 파생변수 | `SNR`, `채움률`, `종횡비`, `flag_면적불일치`, `좌표_x/y`, `각도_sin/cos`, `엣지`(>140mm) |
-| 5. log 변환 | 크기 `log(x+1e-4)`, 신호 계열 `log1p`, 패치신호 `slog` (원본 열은 유지) |
-| 6. 모델 입력 | `model_features(df)` → 31개 (키·타깃·결함유형·문자열·log 원본 제외) |
+| 5. log 변환 | 크기·SNR `log(x+1e-4)`, 신호 계열 `log1p`, 패치신호 `slog`, `패치음수` (원본 열은 유지). 기준편차 0은 `log_기준편차`만 NaN (529건) |
+| 5-2. 공정 내 표준화 | 핵심 변수 8개를 공정 안에서 평균 0·표준편차 1로 → `pz_` 컬럼 (통합 모델 실험용, 기본 입력에서는 제외) |
+| 6. 모델 입력 | `model_features(df)` → 37개, `model_features(df, use_pz=True)` → 45개. `log_기준편차`에 NaN이 있어 NaN을 못 받는 모델은 채우기 필요 (키·타깃·결함유형·검사순번·문자열·log 원본 제외) |
 
 ## 팀 규칙
 
