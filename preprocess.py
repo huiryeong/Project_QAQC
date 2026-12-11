@@ -1,9 +1,10 @@
 """반도체 결함 데이터 전처리 (팀 공통 기준).
 
 작성: 윤다빈 · 리뷰 반영: 2026-12-07 · flag 4종·공정 내 표준화 추가: 박희령 2026-12-07
+· 기준편차 0 처리·공정별 1픽셀·SNR log 방식: 윤다빈 2026-12-10
 
 실행 방법: 원본 CSV를 data/반도체_결함_데이터_한글.csv 에 두고  python preprocess.py
-결과: data/data_preprocessed.csv (63,909행 × 67열)
+결과: data/data_preprocessed.csv (63,909행 × 68열)
 
 노트북에서 함수만 가져다 쓸 수도 있다.
     from preprocess import run_all, model_features
@@ -25,7 +26,11 @@ EDGE_THRESHOLD = 140_000                 # 엣지 기준 (µm). ※ 팀 결정 �
 
 size_cols = ['가로길이', '세로길이', '검출면적']               # 0~1 근처 작은 값 → log(x + 1e-4)
 log_cols = ['신호강도', '에너지값', '기준편차', '잡음정도', '상대강도',
-            '영역잡음', '점형지수', 'SNR', '종횡비']           # 큰 값 → log1p
+            '영역잡음', '점형지수', '종횡비']                  # 큰 값 → log1p
+ratio_cols = ['SNR']   # [2026-12-10] 1 근처 비율값 → log(x + 1e-4). log1p는 +1 때문에 왜도 1.56, 이 방식은 -0.30
+
+# [2026-12-10] 공정별 1픽셀 눈금 (가로길이 최솟값). PC·CBCMP는 0.049/0.052 두 그룹이라 큰 쪽(0.052) 기준
+PIXEL_1 = {'PC': 0.052, 'RMG': 0.066, 'CBCMP': 0.052}
 
 
 # ── 1단계: 불러오기 ──────────────────────────
@@ -71,8 +76,11 @@ def add_flags(df):
     df['flag_약한신호'] = (((df['신호강도'] > 0) & (df['신호강도'] < 21)) |
                          ((df['에너지값'] > 0) & (df['에너지값'] < 39))).astype(int)
 
-    # ⑤ 1픽셀: 가로·세로 모두 장비 최소 눈금(0.049/0.052) → 크기로는 진짜/가짜를 가를 수 없는 구간 (8,380건, REAL 26%)
-    df['flag_1픽셀'] = ((df['가로길이'] <= 0.052) & (df['세로길이'] <= 0.052)).astype(int)
+    # ⑤ 1픽셀: 가로·세로 모두 그 공정의 최소 눈금 1칸 → 크기로는 진짜/가짜를 가를 수 없는 구간
+    #    [2026-12-10] 0.052 고정이면 RMG 1픽셀(0.066) 1,015건이 빠져서 공정별 눈금으로 수정 (PIXEL_1)
+    #    ※ 의미가 공정마다 다름: PC 1픽셀은 거의 FALSE, CBCMP 1픽셀은 REAL 38% (99번·21번)
+    tick = df['공정명'].map(PIXEL_1)
+    df['flag_1픽셀'] = ((df['가로길이'] <= tick) & (df['세로길이'] <= tick)).astype(int)
 
     # ⑥ 극성불명: 신호극성 0 (73건, REAL 26%)
     df['flag_극성불명'] = (df['신호극성'] == 0).astype(int)
@@ -81,6 +89,10 @@ def add_flags(df):
     #    한 결함이 두 번 잡혔을 가능성 → 지우지 않고 표시만 (두 행의 측정값은 서로 다름)
     loc_key = ['웨이퍼키', '중심거리', '방향각도']
     df['flag_동일위치'] = df.duplicated(loc_key, keep=False).astype(int)
+
+    # ⑧ [2026-12-10] 기준편차 0: 옆 칩과 비교를 못 한 값일 가능성 (RMG 446건, 86%가 가장자리)
+    #    원본 기준편차는 0 그대로 두고, log_기준편차만 NaN 처리 (5단계)
+    df['flag_기준편차0'] = (df['기준편차'] == 0).astype(int)
     return df
 
 
@@ -116,6 +128,11 @@ def add_log(df):
         df[f'log_{c}'] = np.log(df[c] + 1e-4)
     for c in log_cols:
         df[f'log_{c}'] = np.log1p(df[c])
+    for c in ratio_cols:
+        df[f'log_{c}'] = np.log(df[c] + 1e-4)   # [2026-12-10] SNR: log1p → log(x + 1e-4)
+    # [2026-12-10] 기준편차 0은 측정값이 아니라 비교 실패로 보고 NaN (flag_기준편차0으로 표시)
+    #    → NaN을 못 받는 모델(로지스틱·RandomForest 등)은 채우기(impute)가 필요. LightGBM·HistGB는 그대로 가능
+    df.loc[df['기준편차'] == 0, 'log_기준편차'] = np.nan
     df['slog_패치신호'] = np.sign(df['패치신호']) * np.log1p(df['패치신호'].abs())   # 음수 포함
     df['패치음수'] = (df['패치신호'] < 0).astype(int)   # [추가] 패치신호 음수 = 배경보다 약한 쪽 (3,445건, REAL 40%)
     return df
@@ -145,7 +162,7 @@ def model_features(df, use_pz=False):
     """
     exclude = ['배치번호', '웨이퍼위치', '검사순번', '웨이퍼키', '고유키', '공정명',   # 키·문자열 [리뷰] 공정명 → 공정_ 원-핫으로 대체
                '결함유형', '불량여부', 'is_real',                              # 누수·타깃
-               '방향각도'] + size_cols + log_cols + ['패치신호']                 # sin/cos·log 버전으로 대체
+               '방향각도'] + size_cols + log_cols + ratio_cols + ['패치신호']    # sin/cos·log 버전으로 대체
     cols = [c for c in df.columns if c not in exclude]
     if not use_pz:
         cols = [c for c in cols if not c.startswith('pz_')]
@@ -171,7 +188,7 @@ if __name__ == '__main__':
     print('\n[3단계] 표시(flag) 변수')
     print(df2.shape)
     for f in ['flag_측정이상', 'flag_명도포화', 'flag_크기이상치',
-              'flag_약한신호', 'flag_1픽셀', 'flag_극성불명', 'flag_동일위치']:
+              'flag_약한신호', 'flag_1픽셀', 'flag_극성불명', 'flag_동일위치', 'flag_기준편차0']:
         print(f'{f}: {df2[f].sum()}건 / REAL 비율 {df2.loc[df2[f] == 1, "is_real"].mean():.3f}')
     print(f'전체 REAL 비율: {df2["is_real"].mean():.3f}')
 
@@ -187,8 +204,8 @@ if __name__ == '__main__':
     df4 = add_log(df3)
     print('\n[5단계] log 변환')
     print(df4.shape)
-    before = df4[size_cols + log_cols].skew()
-    after = df4[[f'log_{c}' for c in size_cols + log_cols]].skew()
+    before = df4[size_cols + log_cols + ratio_cols].skew()
+    after = df4[[f'log_{c}' for c in size_cols + log_cols + ratio_cols]].skew()
     after.index = before.index
     print(pd.DataFrame({'변환 전 왜도': before, '변환 후 왜도': after}).round(2))
 
@@ -198,7 +215,9 @@ if __name__ == '__main__':
 
     num = df4.select_dtypes('number')
     print('\n[6단계] 최종 점검')
-    print('결측값:', df4.isna().sum().sum())
+    na = df4.isna().sum()
+    print('결측값:', na.sum(), '(기준편차 0 → NaN 처리한 열만 있어야 정상)')
+    print(na[na > 0].to_string())
     print('무한대값:', np.isinf(num).sum().sum())
     print('행 수 유지:', len(df4) == len(df))
     features = model_features(df4)
