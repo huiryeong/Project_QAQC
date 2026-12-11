@@ -39,6 +39,16 @@ df = pd.read_csv("../data/data_preprocessed.csv")
 X, y = df[model_features(df)], df["is_real"]
 ```
 
+**EDA는 원래 단위로** 본다 (log 변환은 모델링용). EDA 노트북은 아래처럼 불러온다.
+
+```python
+from preprocess import load_eda, eda_features
+from eda_scale import tv, orig_axis   # 쏠린 변수: 눈금 간격만 로그, 숫자는 원래 값
+df = load_eda()                       # 원래 단위만 (log_·pz_ 없음)
+sns.histplot(data=df.assign(_v=tv(df, "기준편차")), x="_v", hue="is_real")
+orig_axis(plt.gca(), "기준편차")
+```
+
 ## 전처리 요약 (`preprocess.py`)
 
 | 단계 | 내용 |

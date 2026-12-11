@@ -8,7 +8,11 @@
 
 노트북에서 함수만 가져다 쓸 수도 있다.
     from preprocess import run_all, model_features
-    df = run_all()
+    df = run_all()                      # 모델링용: log_·pz_ 포함
+
+EDA는 원래 단위로 해석해야 하므로 log 변환 전 단계까지만 쓴다. (2026-12-11 박희령)
+    from preprocess import load_eda, eda_features
+    df = load_eda()                     # EDA용: 원래 단위만 (log_·pz_ 없음)
 """
 from pathlib import Path
 
@@ -118,6 +122,9 @@ def add_features(df):
 
     # ④ 엣지 구간
     df['엣지'] = (df['중심거리'] > EDGE_THRESHOLD).astype(int)
+
+    # ⑤ 패치신호 음수 = 배경보다 약한 쪽 (3,445건, REAL 40%)  ※ 원래 add_log에 있던 것을 EDA에서도 쓰도록 이동
+    df['패치음수'] = (df['패치신호'] < 0).astype(int)
     return df
 
 
@@ -134,7 +141,6 @@ def add_log(df):
     #    → NaN을 못 받는 모델(로지스틱·RandomForest 등)은 채우기(impute)가 필요. LightGBM·HistGB는 그대로 가능
     df.loc[df['기준편차'] == 0, 'log_기준편차'] = np.nan
     df['slog_패치신호'] = np.sign(df['패치신호']) * np.log1p(df['패치신호'].abs())   # 음수 포함
-    df['패치음수'] = (df['패치신호'] < 0).astype(int)   # [추가] 패치신호 음수 = 배경보다 약한 쪽 (3,445건, REAL 40%)
     return df
 
 
@@ -167,6 +173,23 @@ def model_features(df, use_pz=False):
     if not use_pz:
         cols = [c for c in cols if not c.startswith('pz_')]
     return cols
+
+
+# ── EDA용 ──────────────────────────────────────
+# EDA는 '원래 단위'로 보고 해석한다. log 변환·공정 내 표준화는 모델링(로지스틱·PCA 등)을 위한 것이라 여기서는 하지 않는다.
+# 정리(중복 삭제·키·타깃)·flag·파생변수(SNR·좌표·엣지 등)는 원래 단위라서 EDA에 그대로 쓴다.
+def load_eda(path=RAW_FILE):
+    """EDA용 데이터: 1~4단계만 실행 (log_·pz_ 컬럼 없음)."""
+    return add_features(add_flags(clean(load(path))))
+
+
+def eda_features(df):
+    """EDA에서 구분력·상관을 볼 숫자 변수 (원래 단위). 키·타깃·누수·공정 원-핫·flag 제외."""
+    exclude = ['배치번호', '웨이퍼위치', '검사순번', '웨이퍼키', '고유키', '공정명',
+               '결함유형', '불량여부', 'is_real', '방향각도', '엣지', '신호극성', '패치음수']
+    return [c for c in df.columns
+            if c not in exclude and not c.startswith(('flag_', '공정_', 'log_', 'slog_', 'pz_'))
+            and pd.api.types.is_numeric_dtype(df[c])]
 
 
 def run_all(path=RAW_FILE):
