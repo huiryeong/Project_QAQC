@@ -1,8 +1,5 @@
-"""PC 공정 오검출(9번) 필터링 모델링 — 팀 공통 조건 최종 버전.
 
-노션 「PC 모델링 정리 (팀 공통 조건)」의 Q1~Q7 표를 그대로 재현한다.
-
-팀 공통 조건
+"""팀 공통 조건
 - 데이터    : preprocess.run_all() (68열) + 제품(PC-A/PC-B) + 제품_B → 70열
 - 정답      : is_real (REAL = 1, 9번 = 0). 결함유형은 입력에서 뺀다 (정답 유출)
 - 입력 변수 : process_features(df, 'PC') — 공정 안에서 값이 하나뿐인 열 제외 + 제품_B
@@ -391,7 +388,3 @@ def main(skip_tune=False):
     print(f'\n저장 완료: {OUT}')
 
 
-if __name__ == '__main__':
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--skip-tune', action='store_true', help='튜닝 생략, 노션에 적힌 최적값 사용')
-    main(ap.parse_args().skip_tune)
