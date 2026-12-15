@@ -109,6 +109,7 @@ def model_features(df):
     """불량여부 예측에 쓸 컬럼 (키·타깃·누수·문자열·log 원본 제외)."""
     exclude = ['배치번호', '웨이퍼위치', '검사순번', '웨이퍼키', '고유키', '공정명',   # 키·문자열 [리뷰] 공정명 → 공정_ 원-핫으로 대체
                '결함유형', '불량여부', 'is_real',                              # 누수·타깃
+               '제품',                                                        # add_product.py의 문자열 열 (모델에는 숫자 열 제품_B를 쓴다)
                '방향각도'] + size_cols + log_cols + ['패치신호']                 # sin/cos·log 버전으로 대체
     return [c for c in df.columns if c not in exclude]
 

@@ -11,14 +11,17 @@
 ```
 Project_QAQC/
 ├── preprocess.py        # 팀 공통 전처리 (실행하면 data/data_preprocessed.csv 생성)
+├── add_product.py       # 제품 A·B 열 추가 (PC·CBCMP는 픽셀, RMG는 스캔 간격)
+├── model_eval.py        # 모델 평가 공통 함수 (로트 10묶음, 판정선 고르기, 성적표)
 ├── plot_setup.py        # 한글 폰트·색상 설정
 ├── requirements.txt
 ├── data/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
 │   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
-│   └── 01_데이터개요.ipynb
-└── reports/figures/     # 발표용 그림
+│   ├── 01_데이터개요.ipynb
+│   └── 09_RMG_베이스라인.ipynb
+└── reports/             # 성적표(csv)와 발표용 그림(figures/)
 ```
 
 ## 시작하기
@@ -59,6 +62,10 @@ X, y = df[model_features(df)], df["is_real"]
 | 저장소는 private으로 유지한다 | 부트캠프 제공 데이터 포함 |
 | 공정별(PC·RMG·CBCMP)로 나눠서 비교한다 | 공정마다 REAL 비율(33·53·66%)과 신호 조건이 다름 |
 | 모델 학습·평가는 `배치번호` 기준으로 나눈다 | 같은 로트가 섞이면 성능이 부풀려짐 |
+| 모델은 공정별로 만들고, 제품 열(`add_product.py`의 `제품_B`)을 입력에 넣는다 | 검사 조건·제품이 결과를 가름 (튜터 피드백) |
+| 그리드서치 점수는 정확도가 아니라 `roc_auc`, `cv=GroupKFold`, `groups=배치번호` | 목표는 '진짜를 지키며 가짜 거르기'라 정확도와 맞지 않음 |
+| 판정선은 0.5가 아니라 유형별 REAL 손실 ≤ 2%를 지키는 선으로, 학습 묶음 안에서만 고른다 (`model_eval.py`) | 수율 우선 |
+| 성적은 제품 A·B 따로, 지금 규칙과 나란히 낸다 | 검증은 제품군별 성적 (튜터 피드백) |
 | 그래프 아래에 "그래서 무엇을 알게 됐는가"를 한 줄씩 쓴다 | 발표·보고서에 바로 사용 |
 
 ## 노트북 계획
@@ -69,6 +76,7 @@ X, y = df[model_features(df)], df["is_real"]
 | 02 | 데이터 품질 점검 (flag별 영향 비교) | DAY 3 (12/8) |
 | 03~05 | EDA: 단변량·이변량·그룹 비교·웨이퍼 맵·신호 품질 | DAY 4~6 (12/9~11) |
 | 06~10 | 심화: 차원 축소·분류 모델·SHAP | DAY 7~9 (12/14~16) |
+| 09 | RMG 베이스라인 모델 (희령): 4개 모델 vs 지금 규칙 | 12/15 ✅ |
 
 ## 브랜치·커밋 규칙
 
