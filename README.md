@@ -16,6 +16,10 @@ Project_QAQC/
 ├── data/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
 │   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
+├── dashboard/           # 스트림릿 대시보드
+│   ├── app.py           # 첫 화면 (공통)
+│   ├── data.py          # 데이터 불러오기 (공통)
+│   └── pages/           # 담당자별 페이지 (1인 1파일)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
 │   └── 01_데이터개요.ipynb
 └── reports/figures/     # 발표용 그림
@@ -38,6 +42,17 @@ from preprocess import model_features
 df = pd.read_csv("../data/data_preprocessed.csv")
 X, y = df[model_features(df)], df["is_real"]
 ```
+
+## 대시보드 (Streamlit)
+
+```bash
+streamlit run dashboard/app.py
+```
+
+- `data_preprocessed.csv` 없이도 실행된다 (원본 CSV에서 `preprocess.run_all()`로 바로 만들고 캐시)
+- 페이지 추가: `dashboard/pages/번호_이름.py` 파일을 만들면 왼쪽 메뉴에 자동으로 생긴다
+- 데이터는 `from data import get_data` 로 가져온다
+- 각자 브랜치에서 **자기 페이지 파일만** 고치고 PR. `app.py`·`data.py`는 미리 말하고 한 명만 수정
 
 ## 전처리 요약 (`preprocess.py`)
 
