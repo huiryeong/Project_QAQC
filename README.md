@@ -17,7 +17,7 @@ Project_QAQC/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
 │   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
 ├── dashboard/           # 스트림릿 대시보드
-│   ├── app.py           # 첫 화면 (공통)
+│   ├── app.py           # 왼쪽 메뉴 목록 (첫 화면 = 01 공정별 현황)
 │   ├── data.py          # 데이터 불러오기 (공통)
 │   └── pages/           # 담당자별 페이지 (1인 1파일)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
