@@ -16,16 +16,16 @@ LIMIT = 1.5     # 유형별 진짜 손실 한도(%)
 WARN = 1.0      # 1.0~1.5%는 주의(주황)
 PROCS = ["CBCMP", "PC", "RMG"]
 RED, ORANGE = COLORS["REAL"], "#F2994A"
-PRED = Path(__file__).resolve().parents[2] / "data" / "predictions" / "pred_CBCMP.csv"
+PRED_DIR = Path(__file__).resolve().parents[2] / "data" / "predictions"
 
 st.set_page_config(page_title="판정 기준", layout="wide")
 
 
 @st.cache_data
-def load_cbcmp(mtime):   # mtime: CSV를 다시 만들면 캐시도 새로 읽게
-    p = pd.read_csv(PRED, dtype={"묶음": str})
-    assert {"거름", "규칙거름"} <= set(p.columns), "make_pred_cbcmp.py를 다시 실행해 규칙거름 열을 만드세요"
-    return p[p["묶음"] != "시험"]     # 교차검증 묶음 1~5 (PC·RMG와 같은 잣대)
+def load_cv(proc, mtime):   # mtime: CSV를 다시 만들면 캐시도 새로 읽게
+    p = pd.read_csv(PRED_DIR / f"pred_{proc}.csv", dtype={"묶음": str})
+    assert {"거름", "규칙거름"} <= set(p.columns), f"pred_{proc}.csv에 거름·규칙거름 열이 필요합니다"
+    return p[p["묶음"] != "시험"]     # 교차검증 묶음 1~5 (CBCMP만 시험 묶음이 따로 있음)
 
 
 def 성적(d, c):
@@ -34,7 +34,8 @@ def 성적(d, c):
             "놓친 진짜": int(d.loc[진, c].sum()), "SEM 리뷰 감소": d[c].mean() * 100}
 
 
-cv = load_cbcmp(PRED.stat().st_mtime)
+# 예측 CSV가 있는 공정은 CSV에서 계산, 없는 공정(RMG)은 정리본 숫자
+cvs = {p: load_cv(p, (PRED_DIR / f"pred_{p}.csv").stat().st_mtime) for p in PROCS if (PRED_DIR / f"pred_{p}.csv").exists()}
 sel = st.sidebar.radio("공정", ["전체"] + PROCS, key="p4_proc")
 보기 = PROCS if sel == "전체" else [sel]
 
@@ -55,9 +56,9 @@ st.caption("원인 가정은 모두 추정입니다 (결함유형 번호표·이
 st.subheader("② 3공정 성적 (지금 규칙 → 모델)")
 줄 = {}
 for proc in PROCS:
-    if proc == "CBCMP":
-        a, b = 성적(cv, "규칙거름"), 성적(cv, "거름")
-        s = {"모델": "HGB", **{k: (a[k], b[k]) for k in a}}
+    if proc in cvs:
+        a, b = 성적(cvs[proc], "규칙거름"), 성적(cvs[proc], "거름")
+        s = {"모델": 성적표[proc]["모델"], **{k: (a[k], b[k]) for k in a}}
     else:
         s = 성적표[proc]
     줄[proc] = {"모델": s["모델"],
@@ -67,14 +68,15 @@ for proc in PROCS:
                   for k in ["REAL 재현율", "FALSE 제거율", "놓친 진짜", "SEM 리뷰 감소"]}}
 st.dataframe(pd.DataFrame(줄).T.style.apply(굵게, axis=1), width="stretch")
 st.caption("SEM 리뷰 감소 = 거른 후보 / 전체 후보. 공정마다 데이터·모델이 달라 공정끼리 순위를 매기지 않습니다. "
-           "출처: CBCMP 예측 CSV 교차검증 묶음 1~5 / PC: PC 최종 / RMG: RMG 모델링(다빈)")
+           "출처: CBCMP·PC 예측 CSV 교차검증 묶음 1~5 / RMG: RMG 모델링(다빈) 정리본")
 
 # ③ 공정 × 결함유형 손실
 st.subheader("③ 공정 × 결함유형 진짜 손실 (모델, %)")
 손실 = {}
-for 제품, g in cv[cv["is_real"] == 1].groupby("제품"):
-    손실[f"CBCMP-{제품}"] = (g.groupby("결함유형")["거름"].mean() * 100).to_dict()
-for proc in ["PC", "RMG"]:
+for proc, cv in cvs.items():
+    for 제품, g in cv[cv["is_real"] == 1].groupby("제품"):
+        손실[f"{proc}-{제품}"] = (g.groupby("결함유형")["거름"].mean() * 100).to_dict()
+for proc in [p for p in PROCS if p not in cvs]:
     for t, _, v in PDF[proc]["유형"]:
         if v:   # 정리본에 %가 있는 칸만. "PC-B 1.60"처럼 앞에 이름이 붙으면 그 행
             행 = v.split()[0] if " " in v else proc
@@ -102,8 +104,9 @@ with left:
     rows = []
     for proc in 보기:
         for 제품, 글 in 규칙[proc]:
+            cv = cvs.get(proc)
             제거 = (f"{cv.loc[(cv['제품'] == 제품) & (cv['is_real'] == 0), '규칙거름'].mean() * 100:.1f}%"
-                  if proc == "CBCMP" else "–")
+                  if cv is not None and 제품 != "전체" else "–")
             rows.append({"공정·제품": f"{proc}-{제품}" if 제품 != "전체" else proc, "규칙 (둘 다 맞으면 가짜로 거름)": 글,
                          "규칙 FALSE 제거율": 제거})
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)

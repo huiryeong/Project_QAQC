@@ -62,9 +62,9 @@ def 성적(p):
 
 
 def summary(proc, prods):
-    """①~④에 쓸 숫자. CBCMP는 예측 CSV(교차검증 묶음 1~5)에서 계산, 나머지는 정리본 숫자"""
+    """①~④에 쓸 숫자. 예측 CSV가 있으면 교차검증 묶음 1~5에서 계산, 없으면 정리본 숫자"""
     p = load_pred(proc)
-    if proc != "CBCMP" or p is None:
+    if p is None:
         s = PDF[proc]
         제품 = pd.DataFrame(s["제품"], columns=["제품", "규칙", "ML"])
         유형 = pd.DataFrame(s["유형"], columns=["유형", "놓침", "손실"])

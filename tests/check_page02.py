@@ -39,11 +39,11 @@ k = 카드(at)
 확인("CBCMP ① 99.48% / 58.7% / 76건", (k["REAL 재현율"], k["FALSE 제거율"], k["놓친 진짜"]) == ("99.48%", "58.7%", "76건"), k)
 확인("CBCMP ③ 최다 99번 50건", any("99번 50건" in c.value for c in at.caption))
 
-# 2. PC: 정리본 숫자
+# 2. PC: 예측 CSV (조원 pred_PC.csv)
 at.sidebar.radio(key="p2_proc").set_value("PC").run()
 k = 카드(at)
 확인("PC ① 99.55% / 87.1% / 13건", (k["REAL 재현율"], k["FALSE 제거율"], k["놓친 진짜"]) == ("99.55%", "87.1%", "13건"), k)
-확인("PC 로트 상세는 예측 파일 대기 안내", any("pred_PC.csv" in i.value for i in at.info))
+확인("PC 로트 상세 표시 (대기 안내 없음)", not any("pred_PC.csv" in i.value for i in at.info) and not at.exception)
 
 # 3. RMG
 at.sidebar.radio(key="p2_proc").set_value("RMG").run()
