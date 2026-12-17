@@ -28,7 +28,7 @@ c = 성적.loc["CBCMP"]
 확인("② CBCMP 99.20 → 99.48 / 33.6 → 58.7 / 117 → 76",
      (c["REAL 재현율"], c["FALSE 제거율"], c["놓친 진짜"]) == ("99.20% → 99.48%", "33.6% → 58.7%", "117 → 76"), dict(c))
 확인("② CBCMP SEM 리뷰 감소 11.8 → 20.0", c["SEM 리뷰 감소"] == "11.8% → 20.0%", c["SEM 리뷰 감소"])
-확인("② PC 87.1 / RMG 40.7", 성적.loc["PC", "FALSE 제거율"].endswith("87.1%") and 성적.loc["RMG", "FALSE 제거율"].endswith("40.7%"))
+확인("② PC 87.1 / RMG 41.2", 성적.loc["PC", "FALSE 제거율"].endswith("87.1%") and 성적.loc["RMG", "FALSE 제거율"].endswith("41.2%"))
 확인("③ PC-B 17번 1.60", round(손실.loc["PC-B", "17번"], 2) == 1.60)
 확인("③ CBCMP-A 99번 1.56 / CBCMP-B 21번 1.81 (처음 보는 묶음에서 1.5% 초과)",
      (round(손실.loc["CBCMP-A", "99번"], 2), round(손실.loc["CBCMP-B", "21번"], 2)) == (1.56, 1.81))

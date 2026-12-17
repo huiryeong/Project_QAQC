@@ -13,7 +13,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from data import COLORS
-from report_numbers import PDF
 from wafer import load_raw, 반복자리, 웨이퍼그림
 
 # ------------------------------------------------------------
@@ -62,14 +61,11 @@ def 성적(p):
 
 
 def summary(proc, prods):
-    """①~④에 쓸 숫자. 예측 CSV가 있으면 교차검증 묶음 1~5에서 계산, 없으면 정리본 숫자"""
+    """①~④에 쓸 숫자. 예측 CSV 교차검증 묶음 1~5에서 계산"""
     p = load_pred(proc)
     if p is None:
-        s = PDF[proc]
-        제품 = pd.DataFrame(s["제품"], columns=["제품", "규칙", "ML"])
-        유형 = pd.DataFrame(s["유형"], columns=["유형", "놓침", "손실"])
-        유형["초과"] = 유형["손실"].map(lambda v: bool(v) and float(v.split()[-1]) > LIMIT)
-        return s["kpi"], 제품, 유형, s["위치"], "정리본 숫자 (제품 필터 미적용)"
+        st.error(f"data/predictions/pred_{proc}.csv가 없습니다.")
+        st.stop()
     cv = p[(p["묶음"] != "시험") & p["제품"].isin(prods)]
     제품 = pd.DataFrame([(k, g.loc[g["is_real"] == 0, "규칙거름"].mean() * 100, 성적(g)[2]) for k, g in cv.groupby("제품")],
                        columns=["제품", "규칙", "ML"])
