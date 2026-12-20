@@ -5,5 +5,4 @@ seaborn
 scipy
 scikit-learn
 jupyter
-streamlit
-plotly
+streamlit>=1.67
