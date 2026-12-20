@@ -17,9 +17,8 @@ Project_QAQC/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본 (저장소에 포함, clone하면 같이 받아짐)
 │   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
 ├── dashboard/           # 스트림릿 대시보드
-│   ├── app.py           # 왼쪽 메뉴 목록 (첫 화면 = 01 공정별 현황)
-│   ├── data.py          # 데이터 불러오기 (공통)
-│   └── pages/           # 담당자별 페이지 (1인 1파일)
+│   ├── app.py               # 실행 파일 (아래 HTML을 창 전체에 띄움)
+│   └── 결함_대시보드.html   # 화면과 데이터 전체 (1 품질 현황, 2 로트 진단)
 ├── notebooks/           # 분석 노트북 (번호 순서대로)
 │   └── 01_데이터개요.ipynb
 └── reports/figures/     # 발표용 그림
@@ -49,10 +48,9 @@ X, y = df[model_features(df)], df["is_real"]
 streamlit run dashboard/app.py
 ```
 
-- `data_preprocessed.csv` 없이도 실행된다 (원본 CSV에서 `preprocess.run_all()`로 바로 만들고 캐시)
-- 페이지 추가: `dashboard/pages/번호_이름.py` 파일을 만들면 왼쪽 메뉴에 자동으로 생긴다
-- 데이터는 `from data import get_data` 로 가져온다
-- 각자 브랜치에서 **자기 페이지 파일만** 고치고 PR. `app.py`·`data.py`는 미리 말하고 한 명만 수정
+- 화면과 데이터는 모두 `dashboard/결함_대시보드.html` 안에 있다 (브라우저로 바로 열어도 같은 화면)
+- CSV나 예측 파일을 바꿔도 화면 숫자는 자동으로 바뀌지 않는다. HTML 안의 데이터를 다시 넣어야 한다
+- 실행 확인: `python tests/check_dashboard.py`
 
 ## 전처리 요약 (`preprocess.py`)
 

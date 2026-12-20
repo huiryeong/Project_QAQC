@@ -16,7 +16,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "반도체_결함_데이터_한글.csv"
 OUT = ROOT / "data" / "predictions" / "pred_RMG.csv"
-sys.path[:0] = [str(ROOT / "scripts" / "rmg"), str(ROOT / "dashboard")]
+sys.path[:0] = [str(ROOT / "scripts" / "rmg"), str(ROOT)]
 
 import RMG머신러닝용 as prep  # noqa: E402
 
@@ -27,8 +27,8 @@ sys.argv = ["RMG_학습_8대2.py", str(tmp)]   # shortcut: 조원 학습 코드�
 import RMG_학습_8대2 as T  # noqa: E402
 
 # 원본과 행 순서가 같아야 고유키를 붙일 수 있다
-from data import get_data  # noqa: E402
-raw = get_data()
+from preprocess import run_all  # noqa: E402
+raw = run_all()
 raw = raw[raw["공정명"] == "RMG"].reset_index(drop=True)
 assert len(raw) == len(T.x) and (raw["배치번호"].values == T.x["배치번호"].values).all() \
     and (raw["결함유형"].values == T.x["t"].values).all(), "원본과 전처리 행 순서가 다르다"
