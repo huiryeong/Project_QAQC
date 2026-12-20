@@ -10,7 +10,8 @@
 
 ```
 Project_QAQC/
-├── preprocess.py          # 팀 공통 전처리 (실행하면 data/data_preprocessed.csv 생성)
+├── preprocess.py          # 팀 공통 전처리 최종본 + EDA용 load_eda() (실행하면 data/data_preprocessed_v2.csv)
+├── preprocess_모델링.py   # 모델링·대시보드 예측에 쓴 전처리 (실행하면 data/data_preprocessed.csv)
 ├── add_product.py         # 제품 A·B 열 추가 (PC·CBCMP는 픽셀, RMG는 스캔 간격)
 ├── model_eval.py          # 모델 평가 공통 함수 (로트 묶음, 판정선 고르기, 성적표)
 ├── eda_scale.py           # EDA 그래프를 원래 단위 눈금으로 보여주는 도우미
@@ -22,7 +23,8 @@ Project_QAQC/
 │   ├── 반도체_결함_데이터_한글.csv   ← 원본
 │   ├── cbcmp_split.csv              ← CBCMP 학습·시험 로트 구분
 │   ├── predictions/                 ← 공정별 예측 결과 (pred_PC·RMG·CBCMP.csv)
-│   └── data_preprocessed.csv        ← preprocess.py 실행 결과 (각자 생성, git 제외)
+│   ├── data_preprocessed.csv        ← preprocess_모델링.py 결과 54열 (노트북들이 읽는 파일, git 제외)
+│   └── data_preprocessed_v2.csv     ← preprocess.py 결과 68열 (git 제외)
 ├── notebooks/             # 분석 노트북: 공정_번호_내용 (아래 표)
 ├── scripts/
 │   ├── pc/pc_modeling.py            # PC 모델링 (유형별 손실 1.5%)
@@ -66,7 +68,7 @@ Project_QAQC/
 1. 저장소 받기: `git clone https://github.com/huiryeong/Project_QAQC.git` (원본 데이터도 같이 받아짐)
    - 이미 받아둔 경우: `git pull`
 2. 패키지 설치: `pip install -r requirements.txt`
-3. 전처리 실행: `python preprocess.py` → `data/data_preprocessed.csv` 생성
+3. 전처리 실행: `python preprocess_모델링.py` → `data/data_preprocessed.csv` 생성 (노트북들이 읽는 파일)
 4. 노트북은 `notebooks/` 폴더에서 실행한다 (노트북 안의 경로가 `../data/` 기준)
 5. 노트북에서 불러오기
 
@@ -97,6 +99,15 @@ streamlit run dashboard/app.py
 - 화면과 데이터는 모두 `dashboard/결함_대시보드.html` 안에 있다 (브라우저로 바로 열어도 같은 화면)
 - CSV나 예측 파일을 바꿔도 화면 숫자는 자동으로 바뀌지 않는다. HTML 안의 데이터를 다시 넣어야 한다
 - 실행 확인: `python tests/check_dashboard.py`
+
+## 전처리 파일이 두 개인 이유
+
+| 파일 | 쓰는 곳 | 차이 |
+|---|---|---|
+| `preprocess.py` | EDA 노트북(`load_eda`), `scripts/pc/pc_modeling.py` | 12-10 보완 포함: flag 5종 추가, 기준편차 0 → 빈 값, SNR log 방식, 공정 내 표준화(`pz_`), EDA용 함수 |
+| `preprocess_모델링.py` | `공통_02·03`, `RMG_09`, `CBCMP_07·09·10·11`, `scripts/make_pred_*.py`, `data_preprocessed.csv`를 읽는 노트북 | 12-07 기준 |
+
+모델링과 대시보드 예측은 12-07 기준으로 만들어졌다. 12-10 보완 버전으로 바꾸면 모델 입력 변수가 늘고 기준편차에 빈 값이 생겨 결과 숫자가 달라지므로, 발표 숫자를 재현할 수 있도록 두 파일을 그대로 둔다.
 
 ## 전처리 요약 (`preprocess.py`)
 
