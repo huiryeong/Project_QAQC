@@ -43,7 +43,7 @@ from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
 warnings.filterwarnings('ignore')
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[2]   # 저장소 맨 위 (preprocess.py 위치)
 sys.path.insert(0, str(BASE))
 from preprocess import run_all, model_features  # noqa: E402  (팀 공통 전처리)
 
