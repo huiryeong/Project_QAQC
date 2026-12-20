@@ -27,7 +27,7 @@ sys.argv = ["RMG_학습_8대2.py", str(tmp)]   # shortcut: 조원 학습 코드�
 import RMG_학습_8대2 as T  # noqa: E402
 
 # 원본과 행 순서가 같아야 고유키를 붙일 수 있다
-from preprocess import run_all  # noqa: E402
+from preprocess_모델링 import run_all  # noqa: E402
 raw = run_all()
 raw = raw[raw["공정명"] == "RMG"].reset_index(drop=True)
 assert len(raw) == len(T.x) and (raw["배치번호"].values == T.x["배치번호"].values).all() \

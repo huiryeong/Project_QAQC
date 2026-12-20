@@ -4,7 +4,8 @@
 · 기준편차 0 처리·공정별 1픽셀·SNR log 방식: 윤다빈 2026-12-10
 
 실행 방법: 원본 CSV를 data/반도체_결함_데이터_한글.csv 에 두고  python preprocess.py
-결과: data/data_preprocessed.csv (63,909행 × 68열)
+결과: data/data_preprocessed_v2.csv (63,909행 × 68열)
+※ 모델링 노트북이 읽는 data/data_preprocessed.csv는 preprocess_모델링.py가 만든다.
 
 노트북에서 함수만 가져다 쓸 수도 있다.
     from preprocess import run_all, model_features
@@ -23,7 +24,7 @@ import numpy as np
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / 'data'
 RAW_FILE = DATA_DIR / '반도체_결함_데이터_한글.csv'
-OUT_FILE = DATA_DIR / 'data_preprocessed.csv'
+OUT_FILE = DATA_DIR / 'data_preprocessed_v2.csv'
 
 PROCESS_ORDER = ['PC', 'RMG', 'CBCMP']   # 공정단계 코드 순서 (KB073100 → KB268900 → KB425000)
 EDGE_THRESHOLD = 140_000                 # 엣지 기준 (µm). ※ 팀 결정 필요: 135mm vs 140mm
