@@ -1,8 +1,18 @@
+# 분석 공통
 pandas>=2.0
 numpy
 matplotlib
 seaborn
 scipy
+statsmodels
 scikit-learn
+jinja2          # 노트북 표 색칠(.style)
 jupyter
+
+# 모델링
+lightgbm
+xgboost
+shap
+
+# 대시보드 (dashboard/app.py)
 streamlit>=1.67
