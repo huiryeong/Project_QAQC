@@ -16,7 +16,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT))
-from preprocess import run_all, model_features  # noqa: E402
+from preprocess_모델링 import run_all, model_features  # noqa: E402
 
 손실한도 = 0.015
 진짜유형 = [21, 39, 56, 99]

@@ -1,0 +1,171 @@
+"""반도체 결함 데이터 전처리 (팀 공통 기준).
+
+작성: 윤다빈 · 리뷰 반영: 2026-12-07
+
+※ 모델링·대시보드 예측용 (2026-12-07 main 버전 그대로 + '제품' 제외 한 줄).
+  모델링 노트북(공통_02·03, RMG_09, CBCMP_07·09·10·11)과 scripts/make_pred_*.py는 이 파일로 만들었다.
+  EDA용 load_eda()와 12-10 보완(flag 추가·기준편차 0 처리)은 preprocess.py에 있다.
+
+실행 방법: 원본 CSV를 data/반도체_결함_데이터_한글.csv 에 두고  python preprocess_모델링.py
+결과: data/data_preprocessed.csv (63,909행 × 54열)  ← 노트북들이 읽는 CSV
+
+노트북에서 함수만 가져다 쓸 수도 있다.
+    from preprocess_모델링 import run_all, model_features
+    df = run_all()
+"""
+from pathlib import Path
+
+import pandas as pd
+import numpy as np
+
+# 이 파일이 있는 폴더 기준 경로 → 누구 컴퓨터에서든 같은 위치로 동작
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / 'data'
+RAW_FILE = DATA_DIR / '반도체_결함_데이터_한글.csv'
+OUT_FILE = DATA_DIR / 'data_preprocessed.csv'
+
+PROCESS_ORDER = ['PC', 'RMG', 'CBCMP']   # 공정단계 코드 순서 (KB073100 → KB268900 → KB425000)
+EDGE_THRESHOLD = 140_000                 # 엣지 기준 (µm). ※ 팀 결정 필요: 135mm vs 140mm
+
+size_cols = ['가로길이', '세로길이', '검출면적']               # 0~1 근처 작은 값 → log(x + 1e-4)
+log_cols = ['신호강도', '에너지값', '기준편차', '잡음정도', '상대강도',
+            '영역잡음', '점형지수', 'SNR', '종횡비']           # 큰 값 → log1p
+
+
+# ── 1단계: 불러오기 ──────────────────────────
+def load(path=RAW_FILE):
+    return pd.read_csv(path, encoding='utf-8-sig')
+
+
+# ── 2단계: 변수 정리 ──────────────────────────
+def clean(df):
+    df = df.drop(columns=['직경크기', '공정단계']).copy()          # 중복 변수 제거
+    df['is_real'] = (df['불량여부'] == 'REAL').astype(int)        # 타깃: REAL=1, FALSE=0  [리뷰] y → is_real (좌표 y와 구분)
+    df['웨이퍼키'] = df['공정명'] + '_' + df['배치번호'] + '_' + df['웨이퍼위치'].astype(str)
+    df['고유키'] = df['웨이퍼키'] + '_' + df['검사순번'].astype(str)
+    # [리뷰] 공정명을 모델에 넣을 수 있게 원-핫 인코딩 (원본 공정명 열은 그룹 분석용으로 유지)
+    for p in PROCESS_ORDER:
+        df[f'공정_{p}'] = (df['공정명'] == p).astype(int)
+    return df
+
+
+# ── 3단계: 표시(flag) 변수 ──────────────────────
+def add_flags(df):
+    df = df.copy()
+    # ① 측정이상: 면적·신호강도·에너지 중 하나라도 0
+    df['flag_측정이상'] = (df[['검출면적', '신호강도', '에너지값']] == 0).any(axis=1).astype(int)
+
+    # ② 명도포화: 12bit 센서 최대값(4095)에 도달
+    df['flag_명도포화'] = (df['명도수준'] >= 4095).astype(int)
+
+    # ③ 크기이상치: log 변환 후 IQR 기준을 벗어남 (가로·세로·면적 중 하나라도)
+    #    [리뷰] 공정마다 크기 분포가 달라서 IQR 기준을 공정별로 계산
+    out = pd.Series(False, index=df.index)
+    for c in size_cols:
+        x = np.log(df[c] + 1e-4)   # 크기는 0~1 근처라 log1p는 효과가 거의 없음
+        grp = x.groupby(df['공정명'])
+        q1 = grp.transform(lambda s: s.quantile(0.25))
+        q3 = grp.transform(lambda s: s.quantile(0.75))
+        iqr = q3 - q1
+        out |= (x < q1 - 1.5 * iqr) | (x > q3 + 1.5 * iqr)
+    df['flag_크기이상치'] = out.astype(int)
+    return df
+
+
+# ── 4단계: 파생변수 ──────────────────────────
+def add_features(df):
+    df = df.copy()
+    # ① 신호 품질: 신호 대비 잡음 비율
+    df['SNR'] = df['신호강도'] / df['잡음정도']
+
+    # ② 모양: 채움률(바운딩 박스 대비 실제 면적), 종횡비(길쭉한 정도)
+    df['채움률'] = df['검출면적'] / (df['가로길이'] * df['세로길이'])
+    long_side = df[['가로길이', '세로길이']].max(axis=1)
+    short_side = df[['가로길이', '세로길이']].min(axis=1)
+    df['종횡비'] = long_side / short_side
+    df['flag_면적불일치'] = (df['채움률'] > 1).astype(int)   # 면적 > 바운딩 박스: 측정 불일치
+
+    # ③ 위치: 극좌표 → 직교좌표, 각도는 sin/cos (원형 변수)
+    theta = np.deg2rad(df['방향각도'])
+    df['좌표_x'] = df['중심거리'] * np.cos(theta)            # [리뷰] x / y좌표 → 좌표_x / 좌표_y
+    df['좌표_y'] = df['중심거리'] * np.sin(theta)
+    df['각도_sin'] = np.sin(theta)
+    df['각도_cos'] = np.cos(theta)
+
+    # ④ 엣지 구간
+    df['엣지'] = (df['중심거리'] > EDGE_THRESHOLD).astype(int)
+    return df
+
+
+# ── 5단계: log 변환 (원본은 유지, log_ 컬럼 추가) ────────
+def add_log(df):
+    df = df.copy()
+    for c in size_cols:
+        df[f'log_{c}'] = np.log(df[c] + 1e-4)
+    for c in log_cols:
+        df[f'log_{c}'] = np.log1p(df[c])
+    df['slog_패치신호'] = np.sign(df['패치신호']) * np.log1p(df['패치신호'].abs())   # 음수 포함
+    return df
+
+
+# ── 6단계: 모델 입력 컬럼 목록 ──────────────────────
+def model_features(df):
+    """불량여부 예측에 쓸 컬럼 (키·타깃·누수·문자열·log 원본 제외)."""
+    exclude = ['배치번호', '웨이퍼위치', '검사순번', '웨이퍼키', '고유키', '공정명',   # 키·문자열 [리뷰] 공정명 → 공정_ 원-핫으로 대체
+               '결함유형', '불량여부', 'is_real',                              # 누수·타깃
+               '제품',                                                        # add_product.py의 문자열 열 (모델에는 숫자 열 제품_B를 쓴다)
+               '방향각도'] + size_cols + log_cols + ['패치신호']                 # sin/cos·log 버전으로 대체
+    return [c for c in df.columns if c not in exclude]
+
+
+def run_all(path=RAW_FILE):
+    """1~5단계를 한 번에 실행해서 전처리된 데이터프레임을 돌려준다."""
+    return add_log(add_features(add_flags(clean(load(path)))))
+
+
+if __name__ == '__main__':
+    df = load()
+    print(df.shape)
+
+    df1 = clean(df)
+    print('\n[2단계] 변수 정리')
+    print(df1.shape)
+    print(df1['is_real'].value_counts())
+    print('웨이퍼 수:', df1['웨이퍼키'].nunique(), '/ 고유키 중복:', df1['고유키'].duplicated().sum())
+
+    df2 = add_flags(df1)
+    print('\n[3단계] 표시(flag) 변수')
+    print(df2.shape)
+    for f in ['flag_측정이상', 'flag_명도포화', 'flag_크기이상치']:
+        print(f'{f}: {df2[f].sum()}건 / REAL 비율 {df2.loc[df2[f] == 1, "is_real"].mean():.3f}')
+    print(f'전체 REAL 비율: {df2["is_real"].mean():.3f}')
+
+    df3 = add_features(df2)
+    print('\n[4단계] 파생변수')
+    print(df3.shape)
+    print(df3[['SNR', '채움률', '종횡비']].describe().round(3))
+    for f in ['flag_면적불일치', '엣지']:
+        print(f'{f}: {df3[f].sum()}건 / REAL 비율 {df3.loc[df3[f] == 1, "is_real"].mean():.3f}')
+    print('SNR 중앙값  REAL:', round(df3.loc[df3.is_real == 1, 'SNR'].median(), 3),
+          '/ FALSE:', round(df3.loc[df3.is_real == 0, 'SNR'].median(), 3))
+
+    df4 = add_log(df3)
+    print('\n[5단계] log 변환')
+    print(df4.shape)
+    before = df4[size_cols + log_cols].skew()
+    after = df4[[f'log_{c}' for c in size_cols + log_cols]].skew()
+    after.index = before.index
+    print(pd.DataFrame({'변환 전 왜도': before, '변환 후 왜도': after}).round(2))
+
+    num = df4.select_dtypes('number')
+    print('\n[6단계] 최종 점검')
+    print('결측값:', df4.isna().sum().sum())
+    print('무한대값:', np.isinf(num).sum().sum())
+    print('행 수 유지:', len(df4) == len(df))
+    features = model_features(df4)
+    print(f'\n모델 입력 변수 {len(features)}개:')
+    print(features)
+    print('문자열 컬럼 포함 여부:', any(df4[c].dtype == object or str(df4[c].dtype) == 'str' for c in features))
+
+    df4.to_csv(OUT_FILE, index=False, encoding='utf-8-sig')
+    print('\n저장 완료:', OUT_FILE.name, df4.shape)

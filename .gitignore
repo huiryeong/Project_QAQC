@@ -1,6 +1,7 @@
 # 원본 데이터(data/반도체_결함_데이터_한글.csv)는 저장소에 포함 (private 저장소)
 # 전처리 결과는 python preprocess.py 로 각자 생성 → 올리지 않음
 data/data_preprocessed.csv
+data/data_preprocessed_v2.csv
 
 # 파이썬·노트북·OS 부산물
 __pycache__/
